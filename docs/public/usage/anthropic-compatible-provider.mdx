@@ -1,0 +1,161 @@
+---
+title: "Anthropic-Compatible Provider"
+description: "Use any Anthropic Messages API-compatible endpoint with claude-mem: DashScope (Bailian), custom proxies, and any service implementing the Anthropic /v1/messages protocol"
+---
+
+# Anthropic-Compatible Provider
+
+Claude-mem supports any service implementing the Anthropic `/v1/messages` API. This is ideal for regional cloud providers, enterprise proxies, or any endpoint that speaks the Anthropic Messages protocol—including services that also support extended features like **thinking blocks**.
+
+<Tip>
+**DashScope / Bailian Users**: Alibaba Cloud's coding endpoint (`coding.dashscope.aliyuncs.com`) implements the Anthropic Messages API natively. This provider is the recommended choice for accessing Qwen models via the Anthropic-compatible path.
+</Tip>
+
+## Supported Services
+
+| Service | Example Base URL | Notes |
+|---------|-----------------|-------|
+| DashScope (Bailian) (coding) | `https://coding.dashscope.aliyuncs.com/apps/anthropic/v1/messages` | Qwen models via Anthropic API format |
+| Any Anthropic proxy | your custom endpoint | Any `/v1/messages`-compatible endpoint |
+
+## Installation
+
+Install claude-mem via the Claude Code plugin marketplace:
+
+```bash
+/plugin marketplace add thedotmack/claude-mem
+/plugin install claude-mem
+```
+
+Then configure the provider as described below and run `/reload-plugins` to apply.
+
+## Configuration Settings
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `CLAUDE_MEM_PROVIDER` | `claude` | Set to `anthropic-compatible` to activate this provider **(required)** |
+| `CLAUDE_MEM_ANTHROPIC_COMPATIBLE_API_KEY` | — | API key sent as `x-api-key` header (or set `ANTHROPIC_API_KEY` env var; optional for internal proxies) |
+| `CLAUDE_MEM_ANTHROPIC_COMPATIBLE_BASE_URL` | — | Full `/v1/messages` endpoint URL **(required)** |
+| `CLAUDE_MEM_ANTHROPIC_COMPATIBLE_MODEL` | — | Model name, e.g. `qwen3-coder-next`, `claude-3-5-sonnet-20241022` **(required)** |
+| `CLAUDE_MEM_ANTHROPIC_COMPATIBLE_MAX_CONTEXT_MESSAGES` | `20` | Max messages in conversation history |
+| `CLAUDE_MEM_ANTHROPIC_COMPATIBLE_MAX_TOKENS` | `100000` | Token budget safety limit |
+
+## Manual Configuration
+
+Edit `~/.claude-mem/settings.json`:
+
+### DashScope / Bailian (Qwen models via Anthropic API)
+
+DashScope's coding endpoint implements the Anthropic Messages API, supporting Qwen models with native thinking blocks.
+
+```json
+{
+  "CLAUDE_MEM_PROVIDER": "anthropic-compatible",
+  "CLAUDE_MEM_ANTHROPIC_COMPATIBLE_API_KEY": "sk-your-dashscope-key",
+  "CLAUDE_MEM_ANTHROPIC_COMPATIBLE_BASE_URL": "https://coding.dashscope.aliyuncs.com/apps/anthropic/v1/messages",
+  "CLAUDE_MEM_ANTHROPIC_COMPATIBLE_MODEL": "qwen3-coder-next"
+}
+```
+
+Get your DashScope API key at [dashscope.aliyuncs.com](https://dashscope.aliyuncs.com).
+
+### Custom Anthropic Proxy
+
+For any internal or third-party Anthropic-compatible proxy:
+
+```json
+{
+  "CLAUDE_MEM_PROVIDER": "anthropic-compatible",
+  "CLAUDE_MEM_ANTHROPIC_COMPATIBLE_API_KEY": "sk-your-api-key",
+  "CLAUDE_MEM_ANTHROPIC_COMPATIBLE_BASE_URL": "https://your-proxy.example.com/v1/messages",
+  "CLAUDE_MEM_ANTHROPIC_COMPATIBLE_MODEL": "your-model-name"
+}
+```
+
+## How This Provider Differs from OpenAI-Compatible
+
+| Aspect | OpenAI-Compatible | Anthropic-Compatible |
+|--------|-------------------|---------------------|
+| Auth header | `Authorization: Bearer <key>` | `x-api-key: <key>` |
+| Required header | — | `anthropic-version: 2023-06-01` |
+| Response format | `choices[0].message.content` | `content[].type == "text"` |
+| Thinking blocks | Not supported | Automatically skipped |
+| Temperature param | Sent (`0.3`) | Not sent (model default) |
+
+## Environment Variable Configuration
+
+All settings can be provided via environment variables as an alternative to editing `settings.json`. This is useful for CI/CD pipelines or containerized deployments.
+
+```bash
+export ANTHROPIC_API_KEY=sk-your-api-key                               # API key (also accepted as CLAUDE_MEM_ANTHROPIC_COMPATIBLE_API_KEY)
+export CLAUDE_MEM_ANTHROPIC_COMPATIBLE_BASE_URL=https://your-proxy.example.com/v1/messages
+export CLAUDE_MEM_ANTHROPIC_COMPATIBLE_MODEL=your-model-name
+```
+
+Priority order for each setting: settings file value → environment variable → no value.
+
+For the API key specifically: `CLAUDE_MEM_ANTHROPIC_COMPATIBLE_API_KEY` in settings → `ANTHROPIC_API_KEY` env var → no key (for internal proxies that don't require authentication).
+
+## Fallback Behavior
+
+If the endpoint returns a `429 Too Many Requests` response, claude-mem automatically falls back to the Claude SDK provider to ensure your observations are not lost.
+
+## Verifying the Setup
+
+After saving `~/.claude-mem/settings.json`, restart the worker and check the health endpoint:
+
+```bash
+curl http://localhost:37777/api/health
+```
+
+The response should show:
+
+```json
+{
+  "ai": {
+    "provider": "anthropic-compatible"
+  }
+}
+```
+
+You can also watch the worker logs to confirm API calls are going through:
+
+```bash
+tail -f ~/.claude-mem/logs/claude-mem-$(date +%Y-%m-%d).log | grep "Anthropic-Compatible"
+```
+
+A successful observation will log:
+
+```
+Anthropic-Compatible API usage {model=..., inputTokens=..., outputTokens=...}
+```
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Error: CLAUDE_MEM_ANTHROPIC_COMPATIBLE_BASE_URL is not configured">
+    The `CLAUDE_MEM_ANTHROPIC_COMPATIBLE_BASE_URL` setting is required. Add the full `/v1/messages` endpoint URL to `~/.claude-mem/settings.json`. Make sure the URL ends with `/v1/messages`, not just the base domain.
+  </Accordion>
+
+  <Accordion title="Error: CLAUDE_MEM_ANTHROPIC_COMPATIBLE_MODEL is not configured">
+    The `CLAUDE_MEM_ANTHROPIC_COMPATIBLE_MODEL` setting is required. Set it to the exact model identifier your provider uses (e.g., `qwen3-coder-next`, `claude-3-5-sonnet-20241022`).
+  </Accordion>
+
+  <Accordion title="401 Unauthorized">
+    Check that your API key is correct and is being sent as `x-api-key` (not `Authorization: Bearer`). Verify `CLAUDE_MEM_ANTHROPIC_COMPATIBLE_API_KEY` in `~/.claude-mem/settings.json`, or confirm `echo $ANTHROPIC_API_KEY` returns your key.
+  </Accordion>
+
+  <Accordion title="Health endpoint still shows provider: claude">
+    The worker may need a restart to pick up the new settings. Run:
+
+    ```bash
+    curl -X POST http://localhost:37777/restart
+    ```
+
+    Then check `/api/health` again. If it still shows `claude`, verify that both `CLAUDE_MEM_ANTHROPIC_COMPATIBLE_BASE_URL` and `CLAUDE_MEM_ANTHROPIC_COMPATIBLE_MODEL` are non-empty in your settings file—both are required for the provider to be considered "available".
+  </Accordion>
+
+  <Accordion title="Observations stored but summaries show wrong format">
+    Some models (e.g., smaller Qwen variants) may return `<observation>` tags in response to summary prompts. This is a model behavior difference and does not prevent observations from being stored. Consider using a larger model variant if accurate summary formatting is required.
+  </Accordion>
+</AccordionGroup>

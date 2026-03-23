@@ -37,6 +37,8 @@
           "installation",
           "usage/getting-started",
           "usage/openrouter-provider",
+          "usage/openai-compatible-provider",
+          "usage/anthropic-compatible-provider",
           "usage/gemini-provider",
           "usage/search-tools",
           "usage/claude-desktop",

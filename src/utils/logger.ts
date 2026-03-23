@@ -267,7 +267,11 @@ class Logger {
           : ` ${data.message}`;
       } else if (this.getLevel() === LogLevel.DEBUG && typeof data === 'object') {
         // In debug mode, show full JSON for objects
-        dataStr = '\n' + JSON.stringify(data, null, 2);
+        try {
+          dataStr = '\n' + JSON.stringify(data, null, 2);
+        } catch {
+          dataStr = ' ' + this.formatData(data);
+        }
       } else {
         dataStr = ' ' + this.formatData(data);
       }

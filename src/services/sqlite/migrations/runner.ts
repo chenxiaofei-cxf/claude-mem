@@ -263,9 +263,10 @@ export class MigrationRunner {
 
     // Check if new fields already exist
     const tableInfo = this.db.query('PRAGMA table_info(observations)').all() as TableColumnInfo[];
-    const hasTitle = tableInfo.some(col => col.name === 'title');
+    const existingColumns = new Set(tableInfo.map(col => col.name));
+    const requiredColumns = ['title', 'subtitle', 'facts', 'narrative', 'concepts', 'files_read', 'files_modified'];
 
-    if (hasTitle) {
+    if (requiredColumns.every(col => existingColumns.has(col))) {
       // Already migrated
       this.db.prepare('INSERT OR IGNORE INTO schema_versions (version, applied_at) VALUES (?, ?)').run(8, new Date().toISOString());
       return;
